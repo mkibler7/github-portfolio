@@ -5,6 +5,13 @@ module.exports = {
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
   ],
-  theme: { extend: {} },
-  plugins: [],
+  theme: {
+    extend: {
+      fontFamily: {
+        heading: ["Corinthia", "cursive"],
+        body: ["Montserrat", "sans-serif"],
+      },
+    },
+  },
+  plugins: [require("@tailwindcss/typography")],
 };

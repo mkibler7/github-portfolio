@@ -1,50 +1,133 @@
-import { getRepo } from '@/lib/github';
-import { notFound } from 'next/navigation';
+/**
+ * Fetch data → split markdown → compose sections.
+ */
+import { notFound } from "next/navigation";
+import { getRepo, getReadme } from "@/lib/github";
 import { formatDatePretty } from "@/lib/format";
+import { splitReadme } from "@/lib/sections";
 
-// import { listPublicRepos } from '@/lib/github';
+import { Header } from "@/components/repo/Header";
+import { RepoHero } from "@/components/repo/RepoHero";
+// import { Section } from "@/components/repo/Section";
+// import { MarkdownRenderer } from "@/components/markdown/MarkdownRenderer";
+import DescriptionSection from "@/components/repo/DescriptionSection";
+import { extractDescriptionSection } from "@/lib/sections";
+import FeaturesSection from "@/components/repo/FeaturesSection";
+import LearnedSection from "@/components/repo/LearnedSection";
+import TechSection from "@/components/repo/TechSection";
+import HowToRunSection from "@/components/repo/HowToRunSection";
+import ContactSection from "@/components/repo/ContactSection";
 
-// type Params = { params: { repo: string } };
+export const dynamic = "force-dynamic";
 
-export const dynamic = "force-dynamic"; // ensures per-request rendering
+export default async function RepoPage({
+  params,
+}: {
+  params: Promise<{ repo: string }>;
+}) {
+  // Route params and config
+  const { repo: repoParam } = await params;
+  const githubUsername = process.env.GITHUB_USERNAME!;
+  const repoSlug = decodeURIComponent(repoParam);
 
-export default async function RepoPage({ params, }: { params: Promise<{ repo: string }>; }) {
-    const { repo } = await params;
-    const username = process.env.GITHUB_USERNAME!;
-    const slug = decodeURIComponent(repo);
+  if (!repoSlug || !githubUsername) notFound();
 
-    if (!slug || !username) {
-        // Missing route param - show 404
-        notFound();
-    }
-
-    const data = await getRepo(username, slug);
-    if (!data) {
-        return (
-            <main className="p-6 text-sm text-red-600">
-                Couldn’t load repo. You may have hit the GitHub API rate limit.
-                Add a GITHUB_TOKEN in .env.local and restart.
-            </main>
-        );
-    }
-
+  // Repo metadata
+  const repo = await getRepo(githubUsername, repoSlug);
+  if (!repo) {
     return (
-        <main className='p-6'>
-            <h1 className='text-3x1 font-bold mb-2'>{data.name}</h1>
-            <p className='text-gray-600 mb-4'>
-                {data.description ?? 'No description provided'}
-            </p>
-            <div className='text-sm text-gray-500 mb-6'>
-                <span>Updated {formatDatePretty(data.updated_at)}</span>
-                <span className='mx-2'>•</span>
-                <a className='underline' href={data.html_url} target='_blank' rel='noreferrer'>
-                    View on GitHub
-                </a>
-            </div>
-
-            <p className='text-gray-700'>
-                (README coming next. For now this proves dynamic routing works.)
-            </p>
-        </main>
+      <main className="p-6 text-sm text-red-600">
+        Couldn’t load repo. You may have hit the GitHub API rate limit.
+      </main>
     );
+  }
+
+  const branch = repo.default_branch ?? "main";
+  const readme = (await getReadme(githubUsername, repoSlug, branch)) ?? "";
+
+  //   Split README.md into sections
+  const sections = splitReadme(readme);
+
+  // Extract the intro title + description body from the intro markdown
+  const intro = sections.description
+    ? extractDescriptionSection(sections.description)
+    : null;
+
+  return (
+    <main className="min-h-dvh bg-gray-300 text-zinc-900">
+      <Header repoHtmlUrl={repo.html_url} />
+
+      {/* <RepoHero
+        name={repo.name}
+        description={repo.description}
+        updatedAtISO={formatDatePretty(repo.updated_at)}
+      /> */}
+
+      <div className="flex flex-col items-center">
+        {/**/}
+        {intro && (
+          <DescriptionSection
+            title={intro.title}
+            description={intro.description}
+          />
+        )}
+        {/**/}
+
+        {/**/}
+        {sections.features && (
+          <FeaturesSection
+            markdown={sections.features}
+            username={githubUsername}
+            repo={repoSlug}
+            gitRef={branch}
+          />
+        )}
+        {/**/}
+
+        {/**/}
+        {sections.learned && (
+          <LearnedSection
+            markdown={sections.learned}
+            username={githubUsername}
+            repo={repoSlug}
+            gitRef={branch}
+          />
+        )}
+        {/**/}
+
+        {/**/}
+        {sections.tech && (
+          <TechSection
+            markdown={sections.tech}
+            username={githubUsername}
+            repo={repoSlug}
+            gitRef={branch}
+          />
+        )}
+        {/**/}
+
+        {/**/}
+        {sections.howToRun && (
+          <HowToRunSection
+            markdown={sections.howToRun}
+            username={githubUsername}
+            repo={repoSlug}
+            gitRef={branch}
+          />
+        )}
+        {/**/}
+
+        {/**/}
+        {sections.contact && (
+          <ContactSection
+            markdown={sections.contact}
+            username={githubUsername}
+            repo={repoSlug}
+            gitRef={branch}
+          />
+        )}
+        {/**/}
+      </div>
+    </main>
+  );
 }
